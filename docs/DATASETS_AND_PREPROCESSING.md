@@ -17,6 +17,12 @@
 - **SpecParam quality control:** Fixed aperiodic mode on `1-30 Hz`
   (`peak_width_limits=(0.5, 10.0)`, `max_n_peaks=6`, `min_peak_height=0.0`);
   fits with `MAE > 0.15` are excluded from parametric modeling.
+- **DOD-H / DOD-O five-scorer alignment:** When untrimmed five-scorer JSON
+  arrays from the Dreem evaluation repository are longer than the trimmed HDF5
+  `/hypnogram` consensus vector, `extract_dod_64hz.py` aligns the scorer matrix
+  via contiguous offset search maximizing majority-vote agreement against
+  `/hypnogram` (2/25 DOD-H nights and 51/55 DOD-O nights required a nonzero
+  start offset).
 
 ## 2. Channel Mappings
 

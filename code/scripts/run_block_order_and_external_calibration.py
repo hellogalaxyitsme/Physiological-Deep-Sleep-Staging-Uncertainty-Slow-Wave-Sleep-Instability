@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cohort Eligibility Flow, Block-Order Aperiodic Sensitivity,
-E4 (Strongest Matched External Neural Comparator M4_4hist+diffs), and
-E6 (Calibration Intercept/Slope, Full Participant-Clustered CIs, Holm Multiplicity).
+Matched External Neural Comparator (M4_4hist+diffs), Calibration Intercept/Slope,
+Participant-Clustered Bootstrap CIs, and Holm-Bonferroni Multiplicity Control.
 """
 from __future__ import annotations
 
@@ -245,9 +245,9 @@ def main() -> int:
     }
 
     # =========================================================================
-    # E3: Unique Aperiodic Contribution & Block-Order Sensitivity (SHHS-1)
+    # Block-Order Sensitivity & Unique Aperiodic Contribution (SHHS-1)
     # =========================================================================
-    print("\n=== [E3] Unique Aperiodic Contribution & Block-Order Sensitivity (SHHS-1) ===", flush=True)
+    print("\n=== [BlockOrder] Unique Aperiodic Contribution & Block-Order Sensitivity (SHHS-1) ===", flush=True)
     e3_specs = {
         "M0": m0,
         "M0_AE_only": m0_ae_only,
@@ -267,7 +267,7 @@ def main() -> int:
         cal_e3_lr[name] = calibration_intercept_slope(y_shhs, oof_e3_lr[name])
         cal_e3_xgb[name] = calibration_intercept_slope(y_shhs, oof_e3_xgb[name])
         print(
-            f"  [E3 Clf] {name:16s} ({len(cols):2d}f): LR={roc_auc_score(y_shhs, oof_e3_lr[name]):.4f} | "
+            f"  [BlockOrder Clf] {name:16s} ({len(cols):2d}f): LR={roc_auc_score(y_shhs, oof_e3_lr[name]):.4f} | "
             f"XGB={roc_auc_score(y_shhs, oof_e3_xgb[name]):.4f} "
             f"(AUPRC={average_precision_score(y_shhs, oof_e3_xgb[name]):.4f}, "
             f"Brier={brier_score_loss(y_shhs, oof_e3_xgb[name]):.4f}, "
@@ -290,13 +290,13 @@ def main() -> int:
         px = boot_e3_xgb["paired"][k]
         pl = boot_e3_lr["paired"][k]
         print(
-            f"  [E3 Boot] {k:30s} | XGB dAUC={px['delta_auroc']:+.4f} {px['delta_auroc_ci95']} p={px['p_auroc']:.4g} | "
+            f"  [BlockOrder Boot] {k:30s} | XGB dAUC={px['delta_auroc']:+.4f} {px['delta_auroc_ci95']} p={px['p_auroc']:.4g} | "
             f"LR dAUC={pl['delta_auroc']:+.4f} {pl['delta_auroc_ci95']} p={pl['p_auroc']:.4g}",
             flush=True,
         )
 
-    # E3 Neural-Output Regression R^2 block-order check
-    print("[E3] Neural-output regression R^2 block-order sensitivity...", flush=True)
+    # Neural-output regression R^2 block-order sensitivity check
+    print("[BlockOrder] Neural-output regression R^2 block-order sensitivity...", flush=True)
     e3_reg = {}
     reg_specs = {
         "M0": m0,
@@ -315,7 +315,7 @@ def main() -> int:
         d_lin = e3_reg[tgt]["M1b_LinPlusAE"]["oof_r2"] - e3_reg[tgt]["M0_LinNoAE"]["oof_r2"]
         d_full = e3_reg[tgt]["M2h_Full"]["oof_r2"] - e3_reg[tgt]["M2h_NoAE_AO"]["oof_r2"]
         print(
-            f"  [E3 Reg {tgt:20s}] LinNoAE={e3_reg[tgt]['M0_LinNoAE']['oof_r2']:.4f} -> +AE/AO={e3_reg[tgt]['M1b_LinPlusAE']['oof_r2']:.4f} ({d_lin:+.4f}) | "
+            f"  [BlockOrder Reg {tgt:20s}] LinNoAE={e3_reg[tgt]['M0_LinNoAE']['oof_r2']:.4f} -> +AE/AO={e3_reg[tgt]['M1b_LinPlusAE']['oof_r2']:.4f} ({d_lin:+.4f}) | "
             f"M2hNoAE={e3_reg[tgt]['M2h_NoAE_AO']['oof_r2']:.4f} -> M2h={e3_reg[tgt]['M2h_Full']['oof_r2']:.4f} ({d_full:+.4f})",
             flush=True,
         )
@@ -329,9 +329,9 @@ def main() -> int:
     }
 
     # =========================================================================
-    # E4 + E6: Strongest Matched External Comparator (M4_4hist+diffs) + Full CIs + Cal + Holm
+    # External Frozen Transfer: Matched Neural Comparator, Full CIs, Calibration, and Holm Control
     # =========================================================================
-    print("\n=== [E4 + E6] External Frozen Transfer (M4_4hist+diffs, E3-ext, Full CIs, Calibration, Holm) ===", flush=True)
+    print("\n=== [ExtTransfer] External Frozen Transfer (M4_4hist+diffs, aperiodic block-order, Full CIs, Calibration, Holm) ===", flush=True)
     m1b_frozen = m1 + ["so_rel", "theta_rel", "alpha_rel", "sigma_rel", "beta_rel"]
     frozen_lr_specs = {
         "M0": m0,
@@ -451,7 +451,7 @@ def main() -> int:
         p_diff = boot_e["paired"]["M2h_ext_xgb_vs_M4_4hist_diffs_xgb"]
         p_ae = boot_e["paired"]["M2h_ext_xgb_vs_M2h_ext_noAE_xgb"]
         print(
-            f"  [E4 {label:22s}] n={len(en3_cc):5d} | M2h_XGB={m2h_x['auroc']:.4f} vs M4_4h_d={m4d_x['auroc']:.4f} "
+            f"  [MatchedNeural {label:22s}] n={len(en3_cc):5d} | M2h_XGB={m2h_x['auroc']:.4f} vs M4_4h_d={m4d_x['auroc']:.4f} "
             f"(d={p_diff['delta_auroc']:+.4f}, p={p_diff['p_auroc']:.4g}) | "
             f"M2h-noAE d={p_ae['delta_auroc']:+.4f} (p={p_ae['p_auroc']:.4g}) | "
             f"cal_slope={cal_e['M2h_ext_xgb']['cal_slope']:.2f}",
