@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Dedicated End-to-End Neural Transition Forecaster (E1) and
-Frozen 128-d CNN-CausalGRU Hidden Representation Probe (E2).
+"""Dedicated End-to-End Neural Transition Forecaster and
+Frozen 128-d CNN-CausalGRU Hidden Representation Probe.
 
-- E2: Extracts frozen 128-d final GRU hidden states h_t (and 128-d CNN encoder
+- Hidden-state probe: Extracts frozen 128-d final GRU hidden states h_t (and 128-d CNN encoder
       embeddings e_t) from Stage-1 causal_fold{k}_seed0.pt strictly on unseen
       outer fold k, then runs 5-fold inner subject-level linear and XGBoost probes
       (embedding-only and embedding + 4 matched sleep-history covariates) inside
       each fixed outer fold without concatenating misaligned hidden coordinates.
-- E1: Trains dedicated binary 2-minute N3-exit CNN-CausalGRU models from scratch
+- Dedicated binary forecaster: Trains dedicated binary 2-minute N3-exit CNN-CausalGRU models from scratch
       on SHHS-1 (same 5 subject folds, 2 seeds/fold, same 4-ch 21-epoch causal
       encoder+GRU, nested 5% inner validation early stopping & scalar temperature
       scaling) in two variants:
-        (1) E1_PSG_only: raw 21-epoch 4-channel PSG only (zero history)
-        (2) E1_PSG_plus_4hist: raw 21-epoch 4-channel PSG + 4 matched history covs
+        (1) Dedicated_PSG_only: raw 21-epoch 4-channel PSG only (zero history)
+        (2) Dedicated_PSG_plus_4hist: raw 21-epoch 4-channel PSG + 4 matched history covs
       Evaluates 5-fold OOF on SHHS-1 (517,543 clean N3 epochs, including within-night
       AUROC across 4,232 nights) AND frozen 10-model ensemble zero-shot transfer
       across all 7 external subsets from 5 independent cohorts, with 2,000-draw
@@ -302,7 +302,7 @@ def load_external_npz_mem(npz_dir: Path) -> tuple[np.ndarray, dict[str, tuple[in
     return np.concatenate(xs_list, axis=0), spans
 
 
-def train_one_e1_model(
+def train_one_binary_forecaster(
     X_mem: np.ndarray,
     tr_packs: list[dict],
     val_packs: list[dict],
@@ -455,16 +455,16 @@ def main() -> int:
     }
 
     # =========================================================================
-    # E2: Frozen 128-d CNN-CausalGRU Hidden Representation Probe (Zero Leakage)
+    # Frozen 128-d CNN-CausalGRU Hidden Representation Probe
     # =========================================================================
-    print("\n=== [E2] Frozen 128-d CNN-CausalGRU Hidden Representation Probe ===", flush=True)
+    print("\n=== [HiddenProbe] Frozen 128-d CNN-CausalGRU Hidden Representation Probe ===", flush=True)
     t_e2 = time.time()
     e2_preds = {
-        "E2_GRU_Emb_LR": np.full(len(sub), np.nan, dtype=np.float64),
-        "E2_GRU_Emb_XGB": np.full(len(sub), np.nan, dtype=np.float64),
-        "E2_GRU_Emb_4Hist_LR": np.full(len(sub), np.nan, dtype=np.float64),
-        "E2_GRU_Emb_4Hist_XGB": np.full(len(sub), np.nan, dtype=np.float64),
-        "E2_Enc_Emb_4Hist_LR": np.full(len(sub), np.nan, dtype=np.float64),
+        "Probe_GRU_Emb_LR": np.full(len(sub), np.nan, dtype=np.float64),
+        "Probe_GRU_Emb_XGB": np.full(len(sub), np.nan, dtype=np.float64),
+        "Probe_GRU_Emb_4Hist_LR": np.full(len(sub), np.nan, dtype=np.float64),
+        "Probe_GRU_Emb_4Hist_XGB": np.full(len(sub), np.nan, dtype=np.float64),
+        "Probe_Enc_Emb_4Hist_LR": np.full(len(sub), np.nan, dtype=np.float64),
     }
     H4_all = sub[hist4_cols].to_numpy(dtype=np.float64)
 
@@ -482,54 +482,54 @@ def main() -> int:
             te_rows = rows_k[te]
             # 1. GRU Emb LR
             sc = StandardScaler().fit(H_k[tr])
-            e2_preds["E2_GRU_Emb_LR"][te_rows] = LogisticRegression(C=0.5, max_iter=500).fit(sc.transform(H_k[tr]), y_k[tr]).predict_proba(sc.transform(H_k[te]))[:, 1]
+            e2_preds["Probe_GRU_Emb_LR"][te_rows] = LogisticRegression(C=0.5, max_iter=500).fit(sc.transform(H_k[tr]), y_k[tr]).predict_proba(sc.transform(H_k[te]))[:, 1]
             # 2. GRU Emb + 4Hist LR
             sc2 = StandardScaler().fit(H_plus[tr])
-            e2_preds["E2_GRU_Emb_4Hist_LR"][te_rows] = LogisticRegression(C=0.5, max_iter=500).fit(sc2.transform(H_plus[tr]), y_k[tr]).predict_proba(sc2.transform(H_plus[te]))[:, 1]
+            e2_preds["Probe_GRU_Emb_4Hist_LR"][te_rows] = LogisticRegression(C=0.5, max_iter=500).fit(sc2.transform(H_plus[tr]), y_k[tr]).predict_proba(sc2.transform(H_plus[te]))[:, 1]
             # 3. Enc Emb + 4Hist LR
             sc3 = StandardScaler().fit(E_plus[tr])
-            e2_preds["E2_Enc_Emb_4Hist_LR"][te_rows] = LogisticRegression(C=0.5, max_iter=500).fit(sc3.transform(E_plus[tr]), y_k[tr]).predict_proba(sc3.transform(E_plus[te]))[:, 1]
+            e2_preds["Probe_Enc_Emb_4Hist_LR"][te_rows] = LogisticRegression(C=0.5, max_iter=500).fit(sc3.transform(E_plus[tr]), y_k[tr]).predict_proba(sc3.transform(E_plus[te]))[:, 1]
             # 4. GRU Emb XGB
             clf_x1 = xgb.XGBClassifier(n_estimators=200, max_depth=4, learning_rate=0.05, subsample=0.8, colsample_bytree=0.5, reg_lambda=2.0, n_jobs=args.n_jobs, random_state=2026 + k * 10 + m, eval_metric="logloss", tree_method="hist")
             clf_x1.fit(H_k[tr], y_k[tr])
-            e2_preds["E2_GRU_Emb_XGB"][te_rows] = clf_x1.predict_proba(H_k[te])[:, 1]
+            e2_preds["Probe_GRU_Emb_XGB"][te_rows] = clf_x1.predict_proba(H_k[te])[:, 1]
             # 5. GRU Emb + 4Hist XGB
             clf_x2 = xgb.XGBClassifier(n_estimators=200, max_depth=4, learning_rate=0.05, subsample=0.8, colsample_bytree=0.5, reg_lambda=2.0, n_jobs=args.n_jobs, random_state=3026 + k * 10 + m, eval_metric="logloss", tree_method="hist")
             clf_x2.fit(H_plus[tr], y_k[tr])
-            e2_preds["E2_GRU_Emb_4Hist_XGB"][te_rows] = clf_x2.predict_proba(H_plus[te])[:, 1]
-        print(f"  [E2] Fold {k} done ({len(rows_k):,} rows, {time.time() - t_e2:.1f}s)", flush=True)
+            e2_preds["Probe_GRU_Emb_4Hist_XGB"][te_rows] = clf_x2.predict_proba(H_plus[te])[:, 1]
+        print(f"  [HiddenProbe] Fold {k} done ({len(rows_k):,} rows, {time.time() - t_e2:.1f}s)", flush=True)
 
-    # Strictly nested baselines for exact same 25-fit comparison against E2
+    # Strictly nested baselines for exact same 25-fit comparison against hidden-state probes
     e2_preds["Nested_N_only_xgb"] = eval_strictly_nested_classifier(sub, deep_cols, "exit_2min", outer_folds, inner_folds, "xgb", args.n_jobs)
     e2_preds["Nested_M4_4hist_xgb"] = eval_strictly_nested_classifier(sub, m4_4hist, "exit_2min", outer_folds, inner_folds, "xgb", args.n_jobs)
     e2_preds["Nested_M2h_xgb"] = eval_strictly_nested_classifier(sub, m2h, "exit_2min", outer_folds, inner_folds, "xgb", args.n_jobs)
     e2_preds["Nested_Phys_no_hist_xgb"] = eval_strictly_nested_classifier(sub, phys_no_hist, "exit_2min", outer_folds, inner_folds, "xgb", args.n_jobs)
 
     for nm, pv in e2_preds.items():
-        print(f"  [E2 OOF] {nm:24s}: AUROC={roc_auc_score(y_shhs, pv):.4f} AUPRC={average_precision_score(y_shhs, pv):.4f} Brier={brier_score_loss(y_shhs, pv):.4f}", flush=True)
+        print(f"  [HiddenProbe OOF] {nm:24s}: AUROC={roc_auc_score(y_shhs, pv):.4f} AUPRC={average_precision_score(y_shhs, pv):.4f} Brier={brier_score_loss(y_shhs, pv):.4f}", flush=True)
 
     e2_pairs = [
-        ("E2_GRU_Emb_XGB", "Nested_N_only_xgb"),
-        ("E2_GRU_Emb_LR", "Nested_N_only_xgb"),
-        ("Nested_Phys_no_hist_xgb", "E2_GRU_Emb_XGB"),
-        ("E2_GRU_Emb_4Hist_XGB", "Nested_M4_4hist_xgb"),
-        ("Nested_M2h_xgb", "E2_GRU_Emb_4Hist_XGB"),
-        ("Nested_M2h_xgb", "E2_GRU_Emb_4Hist_LR"),
+        ("Probe_GRU_Emb_XGB", "Nested_N_only_xgb"),
+        ("Probe_GRU_Emb_LR", "Nested_N_only_xgb"),
+        ("Nested_Phys_no_hist_xgb", "Probe_GRU_Emb_XGB"),
+        ("Probe_GRU_Emb_4Hist_XGB", "Nested_M4_4hist_xgb"),
+        ("Nested_M2h_xgb", "Probe_GRU_Emb_4Hist_XGB"),
+        ("Nested_M2h_xgb", "Probe_GRU_Emb_4Hist_LR"),
     ]
     boot_e2 = run_parallel_cluster_bootstrap(y_shhs, e2_preds, rids_shhs, e2_pairs, args.n_boot, 20261230, args.n_jobs)
     e2_cal = {nm: calibration_intercept_slope(y_shhs, pv) for nm, pv in e2_preds.items()}
-    e2_wn = {nm: within_night_auroc_stats(y_shhs, e2_preds[nm], rids_shhs) for nm in ("E2_GRU_Emb_XGB", "E2_GRU_Emb_4Hist_XGB", "Nested_M2h_xgb")}
+    e2_wn = {nm: within_night_auroc_stats(y_shhs, e2_preds[nm], rids_shhs) for nm in ("Probe_GRU_Emb_XGB", "Probe_GRU_Emb_4Hist_XGB", "Nested_M2h_xgb")}
 
     # =========================================================================
-    # E1: Dedicated End-to-End Binary 2-Minute N3-Exit CNN-CausalGRU (SHHS-1 + 5 External Cohorts)
+    # Dedicated End-to-End Binary 2-Minute N3-Exit CNN-CausalGRU (SHHS-1 + 5 External Cohorts)
     # =========================================================================
-    print("\n=== [E1] Dedicated End-to-End Binary N3-Exit CNN-CausalGRU ===", flush=True)
+    print("\n=== [DedForecaster] Dedicated End-to-End Binary N3-Exit CNN-CausalGRU ===", flush=True)
     t_e1 = time.time()
     e1_shhs_preds = {}
     e1_train_meta = {}
     e1_models_store: dict[str, list[tuple[BinaryExitCausalNet, StandardScaler | None, float]]] = {}
 
-    for variant, n_hist in [("E1_PSG_only", 0), ("E1_PSG_plus_4hist", 4)]:
+    for variant, n_hist in [("Dedicated_PSG_only", 0), ("Dedicated_PSG_plus_4hist", 4)]:
         oof_prob_sum = np.zeros(len(sub), dtype=np.float64)
         oof_cnt = np.zeros(len(sub), dtype=np.float64)
         meta_list = []
@@ -547,7 +547,7 @@ def main() -> int:
 
             for s in args.seeds:
                 tm0 = time.time()
-                mdl, hsc, temp, info = train_one_e1_model(
+                mdl, hsc, temp, info = train_one_binary_forecaster(
                     X_shhs, tr_packs, val_packs, n_hist=n_hist,
                     seed=202600 + k * 100 + s * 17 + n_hist,
                     device=device, n_passes=args.passes, batch_nights=12,
@@ -562,7 +562,7 @@ def main() -> int:
                 info.update({"fold": k, "seed": s, "sec": round(time.time() - tm0, 1)})
                 meta_list.append(info)
                 print(
-                    f"  [E1 {variant}] fold={k} seed={s} val_auc={info['best_inner_val_auroc']:.4f} "
+                    f"  [DedForecaster {variant}] fold={k} seed={s} val_auc={info['best_inner_val_auroc']:.4f} "
                     f"T={temp:.3f} test_auc={roc_auc_score(y_shhs[ok_te], p_te[ok_te]):.4f} ({info['sec']}s)",
                     flush=True,
                 )
@@ -574,36 +574,36 @@ def main() -> int:
         e1_train_meta[variant] = meta_list
         e1_models_store[variant] = models_v
         print(
-            f"  [E1 {variant} FULL OOF] AUROC={roc_auc_score(y_shhs, oof_p):.4f} "
+            f"  [DedForecaster {variant} FULL OOF] AUROC={roc_auc_score(y_shhs, oof_p):.4f} "
             f"AUPRC={average_precision_score(y_shhs, oof_p):.4f} "
             f"Brier={brier_score_loss(y_shhs, oof_p):.4f}",
             flush=True,
         )
 
-    # SHHS-1 E1 vs all comparators (2,000-draw subject-clustered bootstrap + within-night AUROC)
+    # SHHS-1 Dedicated forecaster vs all comparators (2,000-draw subject-clustered bootstrap + within-night AUROC)
     e1_all_shhs = {**oof_base, **e1_shhs_preds}
     e1_shhs_pairs = [
-        ("E1_PSG_only", "N_only_xgb"),
-        ("E1_PSG_only", "Phys_no_hist_xgb"),
-        ("Phys_no_hist_xgb", "E1_PSG_only"),
-        ("E1_PSG_plus_4hist", "H_4hist_xgb"),
-        ("E1_PSG_plus_4hist", "M4_4hist_xgb"),
-        ("E1_PSG_plus_4hist", "M4_4hist_diffs_xgb"),
-        ("M2h_xgb", "E1_PSG_plus_4hist"),
-        ("E1_PSG_plus_4hist", "M2h_xgb"),
-        ("M6_xgb", "E1_PSG_plus_4hist"),
+        ("Dedicated_PSG_only", "N_only_xgb"),
+        ("Dedicated_PSG_only", "Phys_no_hist_xgb"),
+        ("Phys_no_hist_xgb", "Dedicated_PSG_only"),
+        ("Dedicated_PSG_plus_4hist", "H_4hist_xgb"),
+        ("Dedicated_PSG_plus_4hist", "M4_4hist_xgb"),
+        ("Dedicated_PSG_plus_4hist", "M4_4hist_diffs_xgb"),
+        ("M2h_xgb", "Dedicated_PSG_plus_4hist"),
+        ("Dedicated_PSG_plus_4hist", "M2h_xgb"),
+        ("M6_xgb", "Dedicated_PSG_plus_4hist"),
     ]
     boot_e1_shhs = run_parallel_cluster_bootstrap(y_shhs, e1_all_shhs, rids_shhs, e1_shhs_pairs, args.n_boot, 20261240, args.n_jobs)
     cal_e1_shhs = {nm: calibration_intercept_slope(y_shhs, pv) for nm, pv in e1_all_shhs.items()}
-    wn_e1_shhs = {nm: within_night_auroc_stats(y_shhs, e1_all_shhs[nm], rids_shhs) for nm in ("H_4hist_xgb", "Phys_no_hist_xgb", "M2h_xgb", "M4_4hist_diffs_xgb", "E1_PSG_only", "E1_PSG_plus_4hist")}
-    for pk in ("E1_PSG_only_vs_N_only_xgb", "Phys_no_hist_xgb_vs_E1_PSG_only", "E1_PSG_plus_4hist_vs_M4_4hist_diffs_xgb", "M2h_xgb_vs_E1_PSG_plus_4hist"):
+    wn_e1_shhs = {nm: within_night_auroc_stats(y_shhs, e1_all_shhs[nm], rids_shhs) for nm in ("H_4hist_xgb", "Phys_no_hist_xgb", "M2h_xgb", "M4_4hist_diffs_xgb", "Dedicated_PSG_only", "Dedicated_PSG_plus_4hist")}
+    for pk in ("Dedicated_PSG_only_vs_N_only_xgb", "Phys_no_hist_xgb_vs_Dedicated_PSG_only", "Dedicated_PSG_plus_4hist_vs_M4_4hist_diffs_xgb", "M2h_xgb_vs_Dedicated_PSG_plus_4hist"):
         v = boot_e1_shhs["paired"][pk]
-        print(f"  [E1 SHHS Boot] {pk:40s}: dAUC={v['delta_auroc']:+.4f} {v['delta_auroc_ci95']} p={v['p_auroc']:.4g}", flush=True)
+        print(f"  [DedForecaster SHHS Boot] {pk:40s}: dAUC={v['delta_auroc']:+.4f} {v['delta_auroc_ci95']} p={v['p_auroc']:.4g}", flush=True)
 
     # =========================================================================
-    # Frozen External Zero-Shot Transfer of E1 (10-model ensembles) vs M2h_ext & M4_4hist_diffs
+    # Frozen External Zero-Shot Transfer of Dedicated forecaster (10-model ensembles) vs M2h_ext & M4_4hist_diffs
     # =========================================================================
-    print("\n=== [E1 External] Frozen 10-Model Ensemble Transfer Across 7 External Subsets ===", flush=True)
+    print("\n=== [DedForecaster External] Frozen 10-Model Ensemble Transfer Across 7 External Subsets ===", flush=True)
     # Fit frozen SHHS-1 XGBoost comparators on identical sub
     f_m2h_xgb = xgb.XGBClassifier(n_estimators=250, max_depth=4, learning_rate=0.05, subsample=0.8, colsample_bytree=0.8, reg_lambda=2.0, n_jobs=args.n_jobs, random_state=2026, eval_metric="logloss", tree_method="hist").fit(sub[m2h_ext].to_numpy(dtype=np.float64), y_shhs)
     f_m4d_xgb = xgb.XGBClassifier(n_estimators=250, max_depth=4, learning_rate=0.05, subsample=0.8, colsample_bytree=0.8, reg_lambda=2.0, n_jobs=args.n_jobs, random_state=2026, eval_metric="logloss", tree_method="hist").fit(sub[m4_4hist_diffs].to_numpy(dtype=np.float64), y_shhs)
@@ -618,10 +618,10 @@ def main() -> int:
     ]
     e1_ext_res = {}
     ext_pairs_e1 = [
-        ("M2h_ext_xgb", "E1_PSG_plus_4hist"),
-        ("M2h_ext_xgb", "E1_PSG_only"),
-        ("E1_PSG_plus_4hist", "M4_4hist_diffs_xgb"),
-        ("E1_PSG_plus_4hist", "M0_xgb"),
+        ("M2h_ext_xgb", "Dedicated_PSG_plus_4hist"),
+        ("M2h_ext_xgb", "Dedicated_PSG_only"),
+        ("Dedicated_PSG_plus_4hist", "M4_4hist_diffs_xgb"),
+        ("Dedicated_PSG_plus_4hist", "M0_xgb"),
     ]
 
     for z_pref, npz_sub, fn, night_col, subj_col, sub_list in ext_cohorts:
@@ -646,7 +646,7 @@ def main() -> int:
                 "M2h_ext_xgb": f_m2h_xgb.predict_proba(en3_cc[m2h_ext].to_numpy(dtype=np.float64))[:, 1],
                 "M4_4hist_diffs_xgb": f_m4d_xgb.predict_proba(en3_cc[m4_4hist_diffs].to_numpy(dtype=np.float64))[:, 1],
             }
-            for variant in ("E1_PSG_only", "E1_PSG_plus_4hist"):
+            for variant in ("Dedicated_PSG_only", "Dedicated_PSG_plus_4hist"):
                 psum = np.zeros(len(en3_cc), dtype=np.float64)
                 for mdl_cpu, hsc, temp in e1_models_store[variant]:
                     mdl_gpu = mdl_cpu.to(device)
@@ -668,20 +668,20 @@ def main() -> int:
                 "boot2000": boot_e,
                 "calibration": cal_e,
             }
-            p_m2h = boot_e["paired"]["M2h_ext_xgb_vs_E1_PSG_plus_4hist"]
+            p_m2h = boot_e["paired"]["M2h_ext_xgb_vs_Dedicated_PSG_plus_4hist"]
             print(
-                f"  [E1 Ext {label:22s}] E1_PSG={boot_e['models']['E1_PSG_only']['auroc']:.4f} | "
-                f"E1_PSG+4h={boot_e['models']['E1_PSG_plus_4hist']['auroc']:.4f} (Brier={boot_e['models']['E1_PSG_plus_4hist']['brier']:.4f}) | "
+                f"  [DedForecaster Ext {label:22s}] E1_PSG={boot_e['models']['Dedicated_PSG_only']['auroc']:.4f} | "
+                f"E1_PSG+4h={boot_e['models']['Dedicated_PSG_plus_4hist']['auroc']:.4f} (Brier={boot_e['models']['Dedicated_PSG_plus_4hist']['brier']:.4f}) | "
                 f"M2h_XGB={boot_e['models']['M2h_ext_xgb']['auroc']:.4f} | "
-                f"M2h-E1={p_m2h['delta_auroc']:+.4f} (p={p_m2h['p_auroc']:.4g})",
+                f"M2h-Ded={p_m2h['delta_auroc']:+.4f} (p={p_m2h['p_auroc']:.4g})",
                 flush=True,
             )
 
-    # Holm adjustment across primary 5 external cohorts for E1 comparisons
+    # Holm adjustment across primary 5 external cohorts for Dedicated forecaster comparisons
     prim5 = ["dodh_all_n3", "dodo_all_n3", "sleep_edf_sc", "sleep_edf_st", "anphy"]
     sec2 = ["dodh_unanimous_5of5_n3", "dodo_unanimous_5of5_n3"]
     e1_holm = {}
-    for pk in ("M2h_ext_xgb_vs_E1_PSG_plus_4hist", "E1_PSG_plus_4hist_vs_M4_4hist_diffs_xgb"):
+    for pk in ("M2h_ext_xgb_vs_Dedicated_PSG_plus_4hist", "Dedicated_PSG_plus_4hist_vs_M4_4hist_diffs_xgb"):
         raw5 = [e1_ext_res[c]["boot2000"]["paired"][pk]["p_auroc"] for c in prim5]
         adj5 = holm_adjust(raw5)
         raw2 = [e1_ext_res[c]["boot2000"]["paired"][pk]["p_auroc"] for c in sec2]

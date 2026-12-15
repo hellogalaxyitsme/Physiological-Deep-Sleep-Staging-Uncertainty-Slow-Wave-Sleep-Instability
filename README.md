@@ -38,18 +38,26 @@ results/stager_metrics/      In-domain SHHS-1 and zero-shot external staging met
 - **Six-cohort spectral surrogate coupling** (`run_surrogate_coupling.py`):
   Spline-GAM residual coupling, within-recording circular-shift permutation
   nulls (500 iterations), and IAAFT surrogate-to-observed coupling ratios.
-- **Conditional 2-minute N3-exit risk modeling, representation probes, and
-  dedicated forecasters** (`run_conditional_exit_hazard.py`,
-  `run_ablation_and_transfer.py`, `run_nested_cv_and_bootstrap_validation.py`,
+- **Conditional 2-minute N3-exit risk modeling, same-checkpoint representation
+  probes, dedicated forecasters, and sensitivity verification**
+  (`run_conditional_exit_hazard.py`, `run_ablation_and_transfer.py`,
+  `run_nested_cv_and_bootstrap_validation.py`,
   `run_block_order_and_external_calibration.py`,
-  `run_dedicated_neural_forecaster_and_probes.py`): Subject-held-out 5-fold
+  `run_dedicated_neural_forecaster_and_probes.py`,
+  `run_representation_and_verification.py`,
+  `run_dedicated_binary_forecaster_unified.py`): Subject-held-out 5-fold
   logistic and XGBoost nested feature ablations, block-order sensitivity for
-  aperiodic parameters, component and matched-history ablations, within-outer-fold
-  cross-fitting sensitivity checks, frozen 128-dimensional GRU hidden-state
-  probes, dedicated end-to-end binary 2-minute N3-exit CNN-CausalGRU forecasters,
-  calibration slope/intercept evaluation, and frozen external transfer with
-  2,000-draw participant-clustered bootstrap CIs and Holm-Bonferroni multiplicity
-  control across seven external evaluation subsets.
+  aperiodic parameters, stage-boundary-independent single-epoch physiology,
+  within-outer-fold cross-fitting sensitivity checks, same-checkpoint
+  representation-bottleneck probing (4 scalar outputs, 5-class softmax
+  probabilities, 5-class pre-softmax logits with/without lags, and frozen
+  128-dimensional GRU hidden states), dedicated end-to-end binary 2-minute
+  N3-exit CNN-CausalGRU forecasters, established N3 (>= 5 min) evaluation,
+  illustrative OOF operating-point consolidation, QC exclusion auditing,
+  IAAFT convergence checks, calibration slope/intercept and 10-bin reliability
+  evaluation, and unified single-seed (2,000-draw participant-clustered
+  bootstrap, Holm-Bonferroni multiplicity control) frozen external transfer
+  across seven external evaluation subsets.
 - **Multi-scorer, pharmacological, topographic, and longitudinal validation**
   (`run_multiscorer_validation.py`, `run_external_physiology_validation.py`,
   `run_ablation_and_transfer.py`): Five-scorer evaluation on DOD-H and DOD-O,
