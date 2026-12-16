@@ -45,7 +45,7 @@ results/stager_metrics/      In-domain SHHS-1 and zero-shot external staging met
   `run_block_order_and_external_calibration.py`,
   `run_dedicated_neural_forecaster_and_probes.py`,
   `run_representation_and_verification.py`,
-  `run_dedicated_binary_forecaster_unified.py`): Subject-held-out 5-fold
+  `run_dedicated_binary_forecaster_unified.py`, `run_sensitivity_checks.py`): Subject-held-out 5-fold
   logistic and XGBoost nested feature ablations, block-order sensitivity for
   aperiodic parameters, stage-boundary-independent single-epoch physiology,
   within-outer-fold cross-fitting sensitivity checks, same-checkpoint
