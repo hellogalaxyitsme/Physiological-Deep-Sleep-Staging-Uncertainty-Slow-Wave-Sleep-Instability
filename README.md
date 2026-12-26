@@ -46,21 +46,23 @@ results/stager_metrics/      In-domain SHHS-1 and zero-shot external staging met
   `run_dedicated_neural_forecaster_and_probes.py`,
   `run_representation_and_verification.py`,
   `run_dedicated_binary_forecaster_unified.py`, `run_sensitivity_checks.py`,
-  `run_extended_probing_and_sensitivity.py`): Subject-held-out 5-fold
+  `run_extended_probing_and_sensitivity.py`,
+  `run_precision_revision_suite.py`): Subject-held-out 5-fold
   logistic and XGBoost nested feature ablations, history-only decomposition,
-  block-order sensitivity for aperiodic parameters, stage-boundary-independent
-  single-epoch physiology, within-outer-fold cross-fitting checks, multi-seed
-  (seeds 0-2) and frozen external representation probing (4 scalar outputs,
-  5-class softmax probabilities, 5-class pre-softmax logits with/without lags,
-  and frozen 128-dimensional GRU hidden states), dedicated end-to-end binary
-  2-minute N3-exit CNN-CausalGRU forecasters, established N3 (>= 5 min) and
-  matched lag-gap sensitivity, boundary-independent advance forecasting
-  (t+3/t+4 conditional on staying in N3 through t+1/t+2), strictly nested
-  zero-leakage operating-point consolidation, epoch eligibility and sensitivity
-  analyses, IAAFT convergence checks, calibration slope/intercept and 10-bin
-  reliability evaluation with Wilson CIs, and unified single-seed (2,000-draw
-  participant-clustered bootstrap, Holm-Bonferroni multiplicity control) frozen
-  external transfer across seven external evaluation subsets (with 55-participant
+  block-order sensitivity for aperiodic parameters, single-epoch physiology,
+  within-outer-fold cross-fitting checks, multi-seed (seeds 0-2) and frozen
+  external representation probing (4 scalar outputs, 5-class softmax
+  probabilities, 5-class pre-softmax logits with/without lags, frozen
+  128-dimensional GRU hidden states, and matched consecutive-lag availability
+  controls), dedicated end-to-end binary 2-minute N3-exit CNN-CausalGRU
+  forecasters, established N3 (>= 5 min) and exact consecutive-lag availability
+  sensitivity, conditional delayed-exit forecasting (t+3/t+4 conditional on
+  staying in N3 through t+1/t+2), nested operating-point consolidation, epoch
+  eligibility and sensitivity analyses, IAAFT convergence checks, calibration
+  slope/intercept and 10-bin reliability evaluation with participant-clustered
+  bootstrap 95% CIs, and unified single-seed (2,000-draw participant-clustered
+  bootstrap, Holm-Bonferroni multiplicity control across AUROC and Brier) frozen
+  external transfer across seven external evaluation subsets (55-participant
   five-scorer DOD-O and lag-preserving unanimous 5/5 evaluation).
 - **Multi-scorer, pharmacological, topographic, and longitudinal validation**
   (`run_multiscorer_validation.py`, `run_external_physiology_validation.py`,

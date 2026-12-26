@@ -89,28 +89,13 @@ def reliability_curve_10bin_wilson(y: np.ndarray, p: np.ndarray, n_bins: int = 1
 
 
 def compute_lag_availability(df: pd.DataFrame, group_col: str) -> pd.DataFrame:
-    """Compute exact binary indicators of whether epochs t-1, t-2, t-4 are present
-    in the eligible N3 dataframe for the same recording."""
+    """Compute exact consecutive-lag availability indicators matching add_causal_backward_diffs:
+    has_lag1: t-1 present; has_lag2: t-1, t-2 consecutive; has_lag4: t-1..t-4 all consecutive."""
     df_s = df.sort_values([group_col, "epoch_idx"]).copy()
-    has1 = np.zeros(len(df_s), dtype=np.int8)
-    has2 = np.zeros(len(df_s), dtype=np.int8)
-    has4 = np.zeros(len(df_s), dtype=np.int8)
-    pos = 0
-    for _, g in df_s.groupby(group_col, sort=False):
-        ep = g["epoch_idx"].to_numpy(dtype=np.int64)
-        ep_set = set(ep.tolist())
-        n = len(ep)
-        for i, e in enumerate(ep):
-            if (e - 1) in ep_set:
-                has1[pos + i] = 1
-            if (e - 2) in ep_set:
-                has2[pos + i] = 1
-            if (e - 4) in ep_set:
-                has4[pos + i] = 1
-        pos += n
-    df_s["has_lag1"] = has1
-    df_s["has_lag2"] = has2
-    df_s["has_lag4"] = has4
+    ep_grp = df_s.groupby(group_col, sort=False)["epoch_idx"]
+    df_s["has_lag1"] = ((df_s["epoch_idx"] - ep_grp.shift(1)) == 1).astype(np.int8)
+    df_s["has_lag2"] = ((df_s["epoch_idx"] - ep_grp.shift(2)) == 2).astype(np.int8)
+    df_s["has_lag4"] = ((df_s["epoch_idx"] - ep_grp.shift(4)) == 4).astype(np.int8)
     return df_s.loc[df.index]
 
 
@@ -125,7 +110,7 @@ def compute_strictly_nested_operating_points(
     n_jobs: int = 16,
     targets: tuple[float, ...] = (0.50, 0.60, 0.70, 0.80),
 ) -> dict:
-    """Zero-leakage strictly nested operating-point evaluation:
+    """Nested operating-point evaluation:
     For each outer fold k, thresholds are chosen ONLY from an inner 4-fold subject CV
     fit strictly within outer training folds (outer_folds != k), so subjects in fold k
     never participate in any model used to choose fold k's thresholds.
@@ -425,8 +410,11 @@ def main() -> int:
             clf.fit(X_tr, y_shhs)
             fitted_ext[nm] = (cols, mt, None, clf)
 
-    # Load saved Dedicated Binary Forecaster predictions (exact match to exp11b)
-    ded_npz = np.load(args.out / "exp11b_dedicated_preds.npz")
+    # Load saved Dedicated Binary Forecaster predictions produced by run_dedicated_binary_forecaster_unified.py
+    ded_npz_path = args.out / "dedicated_binary_forecaster_preds.npz"
+    if not ded_npz_path.exists():
+        ded_npz_path = args.out / "exp11b_dedicated_preds.npz"
+    ded_npz = np.load(ded_npz_path)
 
     ext_pairs = {
         "M1_vs_M0_lr": ("M1_lr", "M0_lr"),
@@ -816,8 +804,11 @@ def main() -> int:
         "M4_4hist_diffs_xgb": eval_cv_classifier(sub, m4_4hist_diffs, "exit_2min", outer_folds, "xgb", args.n_jobs),
         "M6_xgb": eval_cv_classifier(sub, m6_full, "exit_2min", outer_folds, "xgb", args.n_jobs),
     }
-    # Load cached exp11 seed0 rep_preds & exp11b dedicated preds for zero-retraining evaluation
-    rep_cache = np.load(args.out / "exp11_rep_preds_cache.npz")
+    # Load cached seed-0 representation probe predictions produced by run_representation_and_verification.py
+    rep_cache_path = args.out / "representation_probe_preds_cache.npz"
+    if not rep_cache_path.exists():
+        rep_cache_path = args.out / "exp11_rep_preds_cache.npz"
+    rep_cache = np.load(rep_cache_path)
     oof_full["Z5_lags_4h_XGB"] = rep_cache["Z5_lags_4h_XGB"]
     oof_full["H128_ckpt_4h_XGB"] = rep_cache["H128_ckpt_4h_XGB"]
     oof_full["Ded_PSG_only"] = ded_npz["shhs_Ded_PSG_only"]
@@ -897,9 +888,9 @@ def main() -> int:
     }
 
     # =========================================================================
-    # MODULE 7: Matched Lag-Gap Sensitivity Matched Lag-Gap Sensitivity within Established N3 (>= 5 min)
+    # MODULE 7: Matched Consecutive-Lag Availability Sensitivity within Established N3 (>= 5 min)
     # =========================================================================
-    print("\n=== [7/8] Matched Lag-Gap Sensitivity: Matched Lag-Gap Sensitivity within Established N3 (>= 5 min) ===", flush=True)
+    print("\n=== [7/8] Matched Consecutive-Lag Availability Sensitivity within Established N3 (>= 5 min) ===", flush=True)
     est_mask = sub["elapsed_bout_min"].to_numpy() >= 5.0
     unint_mask = est_mask & (sub["has_lag1"].to_numpy() == 1) & (sub["has_lag2"].to_numpy() == 1) & (sub["has_lag4"].to_numpy() == 1)
     print(
@@ -953,9 +944,9 @@ def main() -> int:
     }
 
     # =========================================================================
-    # MODULE 8: Strictly Nested Operating Points Strictly Nested Operating-Point Threshold Selection
+    # MODULE 8: Nested Operating-Point Threshold Selection
     # =========================================================================
-    print("\n=== [8/8] Strictly Nested Operating Points: Strictly Nested Zero-Leakage Operating-Point Selection ===", flush=True)
+    print("\n=== [8/8] Nested Operating-Point Threshold Selection ===", flush=True)
     nested_ops = {}
     for nm, cols in [("M0_xgb", m0), ("M2h_xgb", m2h), ("M4_4hist_diffs_xgb", m4_4hist_diffs)]:
         nested_ops[nm] = compute_strictly_nested_operating_points(

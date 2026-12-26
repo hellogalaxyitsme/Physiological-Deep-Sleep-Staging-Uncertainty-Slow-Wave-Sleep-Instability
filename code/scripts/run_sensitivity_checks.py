@@ -215,7 +215,6 @@ def main() -> int:
     dh_feat = dh_feat[(dh_feat["stage"] == 3) & (dh_feat["exit_2min"].isin([0, 1]))].copy()
     dh_feat = dh_feat[dh_feat["sp_err"].isna() | (dh_feat["sp_err"] <= 0.15)].copy()
     dh_feat = add_causal_backward_diffs(dh_feat, "rid", phys_diff_cols + tuple(deep_cols))
-    dh_feat["spectral_ratio_depth"] = dh_feat["delta_rel"] / (dh_feat["beta_rel"] + dh_feat["theta_rel"] + 1e-6)
     lin_ext = ["so_rel", "theta_rel", "alpha_rel", "sigma_rel", "beta_rel", "spectral_ratio_depth"]
     cplx_ext = ["lzc", "pe", "se"]
     m2h_ext = sw_cols + hist4_cols + ["ae", "ao"] + lin_ext + cplx_ext + [f"{c}_diff_{k}ep" for c in phys_diff_cols for k in (1, 2, 4)]
@@ -227,11 +226,10 @@ def main() -> int:
     p_ded_all = ded_npz["ext_dodh_all_n3_Ded_PSG_plus_4hist"]
     p_ded_55 = ded_npz["ext_dodh_unanimous_5of5_n3_Ded_PSG_plus_4hist"]
 
-    # Refit frozen M2h_ext and M4_4h+d on SHHS-1 exactly as in exp11b
+    # Refit frozen M2h_ext and M4_4h+d on SHHS-1 with primary feature definitions and hyperparameters
     import xgboost as xgb
-    sub["spectral_ratio_depth"] = sub["delta_rel"] / (sub["beta_rel"] + sub["theta_rel"] + 1e-6)
-    clf_m2h = xgb.XGBClassifier(n_estimators=200, max_depth=4, learning_rate=0.05, subsample=0.8, colsample_bytree=0.8, reg_lambda=2.0, n_jobs=args.n_jobs, random_state=42, eval_metric="logloss", tree_method="hist").fit(sub[m2h_ext].to_numpy(dtype=np.float64), y_s)
-    clf_m4d = xgb.XGBClassifier(n_estimators=200, max_depth=4, learning_rate=0.05, subsample=0.8, colsample_bytree=0.8, reg_lambda=2.0, n_jobs=args.n_jobs, random_state=42, eval_metric="logloss", tree_method="hist").fit(sub[m4_4hist_diffs].to_numpy(dtype=np.float64), y_s)
+    clf_m2h = xgb.XGBClassifier(n_estimators=250, max_depth=4, learning_rate=0.05, subsample=0.8, colsample_bytree=0.8, reg_lambda=2.0, n_jobs=args.n_jobs, random_state=2026, eval_metric="logloss", tree_method="hist").fit(sub[m2h_ext].to_numpy(dtype=np.float64), y_s)
+    clf_m4d = xgb.XGBClassifier(n_estimators=250, max_depth=4, learning_rate=0.05, subsample=0.8, colsample_bytree=0.8, reg_lambda=2.0, n_jobs=args.n_jobs, random_state=2026, eval_metric="logloss", tree_method="hist").fit(sub[m4_4hist_diffs].to_numpy(dtype=np.float64), y_s)
 
     m_off0_all = ~dh_clean["rid"].isin(OFFSET_DODH_RIDS).to_numpy()
     m_off0_55 = ~dh_55["rid"].isin(OFFSET_DODH_RIDS).to_numpy()
