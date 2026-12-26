@@ -5,24 +5,32 @@
 - **Sampling rate:** All EEG, EOG, and EMG signals are resampled to `64 Hz` via
   anti-aliased polyphase resampling (`scipy.signal.resample_poly`).
 - **Bandpass filter:** Zero-phase fourth-order Butterworth bandpass filter
-  (`0.5-30.0 Hz`, `scipy.signal.sosfiltfilt`) for feature extraction.
-- **Recording-level preprocessing note:** Polyphase resampling, zero-phase
-  filtering, and per-night robust scaling (median/IQR clipped to `[-20, 20]`)
-  operate retrospectively across full recordings. Sequence windows (`[t-20..t]`)
-  for `CNN-CausalGRU`, sleep-history covariates, and backward finite differences
-  use only current and past epoch indices.
+  (`0.5-30.0 Hz`, `scipy.signal.sosfiltfilt`) applied epoch-wise to each 30-second
+  segment (1,920 samples) prior to physiological feature extraction.
+- **Recording-level preprocessing note:** Polyphase resampling, trimming, and
+  per-night robust scaling (median/IQR clipped to `[-20, 20]`) for the neural
+  models operate retrospectively across full recordings. Sequence windows
+  (`[t-20..t]`) for `CNN-CausalGRU`, sleep-history covariates, and backward
+  finite differences use only current and past epoch indices.
 - **Amplitude quality control:** Epochs are excluded if any sample is
   non-finite, `max(|x|) > 500 uV`, peak-to-peak amplitude `> 1000 uV`, or
   `std(x) < 0.1 uV`.
 - **SpecParam quality control:** Fixed aperiodic mode on `1-30 Hz`
   (`peak_width_limits=(0.5, 10.0)`, `max_n_peaks=6`, `min_peak_height=0.0`);
   fits with `MAE > 0.15` are excluded from parametric modeling.
-- **DOD-H / DOD-O five-scorer alignment:** When untrimmed five-scorer JSON
-  arrays from the Dreem evaluation repository are longer than the trimmed HDF5
-  `/hypnogram` consensus vector, `extract_dod_64hz.py` aligns the scorer matrix
-  via contiguous offset search maximizing majority-vote agreement against
-  `/hypnogram` (2/25 DOD-H nights and 51/55 DOD-O nights required a nonzero
-  start offset).
+- **DOD-H / DOD-O five-scorer alignment and cohort definition:** Of the 56 HDF5
+  recordings distributed in the Zenodo DOD-O archive, one recording
+  (`5d8e93a5-d26a-436d-bc2c-e9527dc92cbf`) lacked the five-scorer consensus JSON
+  files and is excluded, yielding the documented 55-participant DOD-O cohort.
+  When untrimmed five-scorer JSON arrays from the Dreem evaluation repository
+  are longer than the trimmed HDF5 `/hypnogram` consensus vector,
+  `extract_dod_64hz.py` aligns the scorer matrix via contiguous offset search
+  maximizing majority-vote agreement against `/hypnogram` (2/25 DOD-H nights and
+  51/55 DOD-O nights required a nonzero start offset).
+- **Sleep-EDF SC vs. ST metadata and EMG:** `SC-subjects.xls` encodes sex as
+  `F=1, M=2` and provides a 1 Hz submental EMG envelope, whereas `ST-subjects.xls`
+  encodes sex as `M1/F2` (`1=Male, 2=Female`; 15 female, 7 male) and provides
+  100 Hz raw submental EMG.
 
 ## 2. Channel Mappings
 
@@ -44,8 +52,11 @@
   troughs `>= 37.5 uV` separated by `>= 0.25 s`, retained when peak-to-peak
   amplitude within `+-0.5 s` is `>= 75 uV`.
 - **Backward temporal differences:** `diff_1ep`, `diff_2ep`, `diff_4ep`
-  (0.5, 1.0, and 2.0-minute lags across `[t-4..t]`) computed strictly across
-  consecutive epoch indices and set to `0.0` across gaps or bout boundaries.
+  (0.5, 1.0, and 2.0-minute lags across `[t-4..t]`) computed across consecutive
+  eligible N3 epoch indices and set to `0.0` across gaps or bout boundaries. For
+  unanimous 5/5 DOD-H and DOD-O analyses, backward differences are computed over
+  the complete eligible consensus N3 sequence prior to restricting evaluation to
+  unanimous 5/5 epochs.
 - **Conditional exit targets:** `exit_30s`, `exit_2min`, and `exit_5min`
   require all future epochs in the horizon (`1`, `4`, or `10` epochs) to be
   present prior to recording termination with valid scored stages.

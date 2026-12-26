@@ -145,11 +145,11 @@ def main() -> int:
             z = z.rename(columns={"rid": night_col})
         edf = edf.merge(z, on=[night_col, "epoch_idx"], how="left")
         en3 = edf[(edf["stage"] == 3) & (edf["exit_2min"].isin([0, 1]))].copy()
-        if only_unan and "n_agree_n3" in en3.columns:
-            en3 = en3[en3["n_agree_n3"] == 5].copy()
         en3 = en3[en3["sp_err"].isna() | (en3["sp_err"] <= 0.15)].copy()
         en3 = add_causal_backward_diffs(en3, night_col, phys_diff_cols + tuple(deep_cols))
         en3 = en3.dropna(subset=req_ext).copy().reset_index(drop=True)
+        if only_unan and "n_agree_n3" in en3.columns:
+            en3 = en3[en3["n_agree_n3"] == 5].copy().reset_index(drop=True)
         pks_e = build_night_index_pack(X_e, spans_e, en3, night_col, hist4_cols)
         ext_data[label] = (en3, X_e, pks_e, subj_col, night_col)
 

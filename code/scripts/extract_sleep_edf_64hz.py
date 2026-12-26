@@ -58,7 +58,10 @@ def load_sc_demographics(root: Path) -> dict[int, dict]:
 
 
 def load_st_metadata(root: Path) -> dict[tuple[int, int], dict]:
-    """Parse exact Placebo vs Temazepam night mapping from ST-subjects.xls."""
+    """Parse exact Placebo vs Temazepam night mapping from ST-subjects.xls.
+    Note: ST-subjects.xls header encodes sex as M1/F2 (1=Male, 2=Female),
+    whereas SC-subjects.xls encodes sex as F=1, M=2.
+    """
     df = pd.read_excel(root / "ST-subjects.xls")
     out = {}
     for _, row in df.iloc[1:].iterrows():
