@@ -47,7 +47,8 @@ results/stager_metrics/      In-domain SHHS-1 and zero-shot external staging met
   `run_representation_and_verification.py`,
   `run_dedicated_binary_forecaster_unified.py`, `run_sensitivity_checks.py`,
   `run_extended_probing_and_sensitivity.py`,
-  `run_precision_revision_suite.py`): Subject-held-out 5-fold
+  `run_precision_revision_suite.py`,
+  `run_multiseed_and_foldmatch_sensitivity.py`): Subject-held-out 5-fold
   logistic and XGBoost nested feature ablations, history-only decomposition,
   block-order sensitivity for aperiodic parameters, single-epoch physiology,
   within-outer-fold cross-fitting checks, multi-seed (seeds 0-2) and frozen
