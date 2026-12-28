@@ -49,15 +49,18 @@ results/stager_metrics/      In-domain SHHS-1 and zero-shot external staging met
   `run_extended_probing_and_sensitivity.py`,
   `run_precision_revision_suite.py`,
   `run_multiseed_and_foldmatch_sensitivity.py`,
-  `run_lag_availability_baseline.py`): Subject-held-out 5-fold
+  `run_lag_availability_baseline.py`,
+  `run_matching_delta_and_gap_decomp.py`): Subject-held-out 5-fold
   logistic and XGBoost nested feature ablations, history-only decomposition,
-  standalone lag-availability indicator baseline, block-order sensitivity for
+  standalone lag-availability indicator baseline and bout-start vs.
+  quality-control-gap decomposition, block-order sensitivity for
   aperiodic parameters, single-epoch physiology,
   within-outer-fold cross-fitting checks, multi-seed (seeds 0-2) and frozen
   external representation probing (4 scalar outputs, 5-class softmax
   probabilities, 5-class pre-softmax logits with/without lags, frozen
-  128-dimensional GRU hidden states, and matched consecutive-lag availability
-  controls), dedicated end-to-end binary 2-minute N3-exit CNN-CausalGRU
+  128-dimensional GRU hidden states, matched consecutive-lag availability
+  controls, direct 3-seed paired matching-shift CIs, and non-bout-start
+  restriction), dedicated end-to-end binary 2-minute N3-exit CNN-CausalGRU
   forecasters, established N3 (>= 5 min) and exact consecutive-lag availability
   sensitivity, conditional delayed-exit forecasting (t+3/t+4 conditional on
   staying in N3 through t+1/t+2), nested operating-point consolidation, epoch
