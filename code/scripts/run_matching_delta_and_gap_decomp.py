@@ -61,7 +61,7 @@ def main() -> None:
 
     phys_diff_cols = ("ae", "delta_rel", "sw_occupancy", "beta_rel", "lzc")
     deep_cols = ["causal_p_n3", "causal_entropy", "causal_jsd", "causal_n3_n2_logodds"]
-    hist4_cols = ["tso_min", "elapsed_bout_min", "cum_n3_min_sofar", "log_cum_swa"]
+    hist4_cols = ["tso_min", "elapsed_bout_min", "log_cum_swa", "cum_n3_min_sofar"]
     n3 = add_causal_backward_diffs(n3, "rid", phys_diff_cols + tuple(deep_cols))
 
     req_shhs = [
